@@ -1,0 +1,40 @@
+name: Publish
+
+# Prod: al publicar un release de GitHub sale la versión del tag con el dist-tag latest.
+# Dev: un pull request con el label publish-dev publica un prerelease con el dist-tag dev.
+# El Trusted Publisher de @andes/icons en npm apunta a este archivo (publish.yml).
+on:
+  release:
+    types: [published]
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  prod:
+    if: github.event_name == 'release'
+    permissions:
+      contents: read
+      id-token: write
+    # TODO: pasar a @v1 cuando npm-publish.yml salga en un release de shared-workflows.
+    uses: andes/shared-workflows/.github/workflows/npm-publish.yml@feat/npm-publish
+    with:
+      version: ${{ github.event.release.tag_name }}
+
+  dev:
+    if: >
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'labeled' || github.event.label.name == 'publish-dev') &&
+      contains(github.event.pull_request.labels.*.name, 'publish-dev')
+    permissions:
+      contents: read
+      id-token: write
+    # TODO: pasar a @v1 cuando npm-publish.yml salga en un release de shared-workflows.
+    uses: andes/shared-workflows/.github/workflows/npm-publish.yml@feat/npm-publish
+    with:
+      ref: ${{ github.event.pull_request.head.sha }}
+      prerelease_id: dev.${{ github.event.pull_request.number }}.${{ github.run_number }}
+      dist_tag: dev
